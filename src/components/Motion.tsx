@@ -12,6 +12,10 @@ export function Motion() {
     const mm = gsap.matchMedia();
 
     mm.add("(prefers-reduced-motion: no-preference)", () => {
+      // Touch screens scroll natively. Text there is pinned by the browser and only fades,
+      // because moving it from script against the scroll makes it shake.
+      const touch = matchMedia("(pointer: coarse)").matches;
+      document.documentElement.toggleAttribute("data-pin", touch);
       const lenis = new Lenis({
         anchors: true, lerp: 0.12,
         // A long message scrolls inside its box; otherwise the page keeps gliding.
@@ -34,7 +38,18 @@ export function Motion() {
       const vh = (n: number) => () => innerHeight * n;
       // On tall screens the text sits under the object, so it travels less and stays clear of it.
       const glide = () => innerHeight * (innerWidth <= innerHeight ? 0.5 : innerHeight <= 520 ? 0.48 : 0.34);
+      // Pinned text hangs from its bottom edge on tall screens and from its middle on wide ones.
+      const rest = () => (innerWidth <= innerHeight ? -100 : -50);
       gsap.utils.toArray<HTMLElement>(".capability-text").forEach((el) => {
+        if (touch) {
+          gsap.timeline({
+            defaults: { ease: "sine.inOut" },
+            scrollTrigger: { trigger: el.parentElement, start: "center 90%", end: "center 10%", scrub: true, invalidateOnRefresh: true },
+          })
+            .fromTo(el, { autoAlpha: 0, y: 28, yPercent: rest }, { autoAlpha: 1, y: 0, yPercent: rest, duration: 32 })
+            .to(el, { autoAlpha: 0, y: -28, duration: 32 }, 68);
+          return;
+        }
         gsap.timeline({
           defaults: { ease: "none" },
           scrollTrigger: { trigger: el.parentElement, start: "center 108%", end: "center -8%", scrub: true, invalidateOnRefresh: true },
@@ -44,8 +59,8 @@ export function Motion() {
           .to(el, { opacity: 0, duration: 40, ease: "sine.inOut" }, 60);
       });
       gsap.to(".hero h1, .hero-foot", {
-        y: vh(0.3), opacity: 0, ease: "none",
-        scrollTrigger: { trigger: ".hero", start: "top top", end: "bottom 45%", scrub: true, invalidateOnRefresh: true },
+        y: touch ? 0 : vh(0.3), opacity: 0, ease: "none",
+        scrollTrigger: { trigger: ".hero", start: "top top", end: touch ? "bottom 62%" : "bottom 45%", scrub: true, invalidateOnRefresh: true },
       });
 
       // The title flies in from the end of the tunnel, then past the viewer as the first card arrives.
@@ -62,6 +77,7 @@ export function Motion() {
 
       return () => {
         window.removeEventListener("site-ready", ready);
+        document.documentElement.removeAttribute("data-pin");
         gsap.ticker.remove(tick);
         lenis.destroy();
       };

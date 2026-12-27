@@ -16,10 +16,12 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 export type Stage = ReturnType<typeof createStage>;
 
 export function createStage(canvas: HTMLCanvasElement, still: boolean) {
+  // Phones and tablets: lighter blocks, and nothing that has to chase the browser's own scrolling.
+  const touch = matchMedia("(pointer: coarse)").matches;
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !touch;
   renderer.shadowMap.type = PCFShadowMap;
 
   const scene = new Scene();
@@ -41,7 +43,7 @@ export function createStage(canvas: HTMLCanvasElement, still: boolean) {
   rim.position.set(6, -3, 3);
   scene.add(key, rim, new AmbientLight("#8cc7c2", 0.35));
 
-  const geometry = new RoundedBoxGeometry(1, 1, 1, 2, 0.1);
+  const geometry = new RoundedBoxGeometry(1, 1, 1, touch ? 1 : 2, 0.1);
   const material = new MeshStandardMaterial({ roughness: 0.38, metalness: 0.12 });
   const mesh = new InstancedMesh(geometry, material, COUNT);
   mesh.instanceMatrix.setUsage(DynamicDrawUsage);
@@ -76,7 +78,8 @@ export function createStage(canvas: HTMLCanvasElement, still: boolean) {
   let short = false, stacked = false; // phone held sideways; contact in one column
   let heroSpace = { top: 0, bottom: 1 }, textSpace = { top: 0, bottom: 1 }; // free pixels above the text on tall screens
   let contactEnd = 0;
-  let ratio = Math.min(devicePixelRatio, 1.75);
+  let docked = false, dockTop = 0; // canvas placed in the page behind the contact section
+  let ratio = Math.min(devicePixelRatio, touch ? 1.35 : 1.75);
   let slow = 0, frames = 0;
   let paintedAt = -1;
   let raf = 0;
@@ -130,11 +133,27 @@ export function createStage(canvas: HTMLCanvasElement, still: boolean) {
     contactTop = contact ? box(contact).top : 0;
     contactEnd = contact ? box(contact).bottom : 0;
     footTop = foot ? box(foot).top : Infinity;
+    dockTop = contactEnd - height + 48; // tucked under the footer's rounded corners
+    if (docked) canvas.style.top = `${dockTop}px`;
     if (still) draw(0);
+  }
+
+  // On touch screens the block field sits in the page itself, so the browser scrolls it with the text.
+  // The swap happens while the projects cover the canvas.
+  function dock() {
+    if (!touch || !released || !covers.length) return;
+    const want = scrollY + height / 2 > (covers[0].top + covers[0].bottom) / 2;
+    if (want === docked) return;
+    docked = want;
+    canvas.style.position = docked ? "absolute" : "";
+    canvas.style.top = docked ? `${dockTop}px` : "";
+    canvas.style.bottom = docked ? "auto" : "";
+    at = target();
   }
 
   function target() {
     if (!released) return 0;
+    if (docked) return forms.length - 1;
     const y = scrollY + innerHeight / 2;
     if (!anchors.length || y <= anchors[0].y) return 1;
     for (let i = 0; i < anchors.length - 1; i++) {
@@ -173,10 +192,10 @@ export function createStage(canvas: HTMLCanvasElement, still: boolean) {
     const top = 4.41 - (short ? 84 : 112 * rem) * unit, bottom = -4.41 + (short ? 28 : 135 * rem) * unit;
     const fit = Math.min(1.05, (top - bottom) / 5.5, view.aspect * 0.72);
     // The block field rides up on top of the footer as it slides in.
-    const lift = i0 === 6 ? Math.max(0, scrollY + height - footTop) * e : 0;
+    const lift = i0 === 6 && !docked ? Math.max(0, scrollY + height - footTop) * e : 0;
     // The field also arrives together with the contact section, never behind other text.
     // In one column it stays in the empty space under the form.
-    const wait = i0 === 6 ? Math.max(0, stacked ? (contactEnd - height - scrollY) / 0.9 : contactTop - scrollY) * e : 0;
+    const wait = i0 === 6 && !docked ? Math.max(0, stacked ? (contactEnd - height - scrollY) / 0.9 : contactTop - scrollY) * e : 0;
     // Shifting the picture, not the blocks, keeps the view from above.
     const shift = lift * 0.9 - wait * 0.9;
     if (shift) camera.setViewOffset(width, height, 0, shift, width, height);
@@ -255,13 +274,16 @@ export function createStage(canvas: HTMLCanvasElement, still: boolean) {
     const gap = now - last;
     const dt = Math.min(gap / 1000, 0.1);
     last = now;
+    if (document.documentElement.hasAttribute("data-menu")) return; // the menu covers everything
+    dock();
+    if (docked && dockTop > scrollY + height + 80) return;
     // Nothing to see while an opaque section fills the screen.
     if (covers.some((c) => c.top <= scrollY && c.bottom >= scrollY + height)) return;
     // Trade sharpness for smoothness when the graphics chip can't keep up.
     if (released && gap < 250) {
       frames++;
       // Browsers cap pages at 30 fps (33 ms) on low battery; that is not a slow chip.
-      if (gap > 40) slow++;
+      if (gap > (touch ? 28 : 40)) slow++;
       if (frames === 40) {
         if (slow > 16 && ratio > 0.8) {
           ratio = Math.max(0.8, ratio * 0.8);

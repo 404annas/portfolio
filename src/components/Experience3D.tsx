@@ -79,6 +79,7 @@ export function Experience3D() {
 
   return (
     <>
+      <div className="backdrop" aria-hidden="true" />
       <canvas ref={canvas} className="stage" aria-hidden="true" />
       <div className="loader" aria-hidden="true">
         <p className="loader-count"><span ref={count}>0</span></p>

@@ -38,7 +38,8 @@
 .wrap { width: 100%; max-width: 100rem; margin-inline: auto; padding-inline: var(--gutter); }
 
 /* 3D stage and loader */
-.stage { position: fixed; inset: 0; width: 100%; height: 100lvh; pointer-events: none; background: radial-gradient(60% 75% at 82% 30%, #1d666b 0%, #1d666b00 100%), radial-gradient(50% 60% at 8% 105%, #7a4a3a8c 0%, #7a4a3a00 100%), linear-gradient(160deg, #0b282d, #071c20); }
+.stage, .backdrop { position: fixed; inset: 0; width: 100%; height: 100lvh; pointer-events: none; }
+.backdrop { background: radial-gradient(60% 75% at 82% 30%, #1d666b 0%, #1d666b00 100%), radial-gradient(50% 60% at 8% 105%, #7a4a3a8c 0%, #7a4a3a00 100%), linear-gradient(160deg, #0b282d, #071c20); }
 .loader { position: fixed; inset: 0; z-index: 50; pointer-events: none; transition: opacity 0.5s, visibility 0s 0.5s; }
 .loader-count { position: absolute; left: var(--gutter); bottom: 2.5rem; font-size: clamp(5rem, 17vw, 15rem); font-weight: 700; line-height: 0.8; letter-spacing: -0.06em; font-variant-numeric: tabular-nums; }
 .loader-track { position: absolute; inset: auto 0 0; height: 5px; background: var(--ink-soft); }
@@ -509,6 +510,22 @@ html[data-menu] { overflow: hidden; }
   .ledger button { width: 2.5rem; height: 2.5rem; }
   .ledger li { grid-template-columns: minmax(0, 1fr) 2.6rem 4.2rem 2.5rem; }
   .mail { padding-block: 0.35rem; }
+}
+/* Touch screens: skill text is pinned by the browser and only fades (see Motion.tsx). */
+html[data-pin] .capability { min-height: 80svh; }
+html[data-pin] .capability-text { position: fixed; left: var(--gutter); right: var(--gutter); top: 50svh; visibility: hidden; }
+@media (max-aspect-ratio: 1/1) { html[data-pin] .capability-text { top: 92svh; } }
+/* Menu and bar: only opacity and transform move, and nothing is blurred. */
+@media (max-width: 860px) {
+  .nav-bar { transition: background 0.3s, border-color 0.3s; }
+  .menu { clip-path: none !important; opacity: 0; transform: translateY(-1rem); will-change: transform, opacity; transition: opacity 0.28s ease-out, transform 0.4s var(--ease), visibility 0s 0.4s; }
+  .nav[data-open] .menu { opacity: 1; transform: none; }
+}
+@media (pointer: coarse) {
+  .nav[data-folded] .nav-bar { backdrop-filter: none; background: #071c20eb; }
+  .nav[data-open] .nav-bar { background: none; }
+  /* A mask over thousands of pixels is slow to paint on phones; a gradient looks the same. */
+  .work::before { mask-image: none; background: linear-gradient(#071c2000 0, var(--ink-deep) 90svh); }
 }
 /* Very large screens: everything grows together. */
 @media (min-width: 2000px) {
