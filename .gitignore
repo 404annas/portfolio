@@ -17,6 +17,9 @@
 /.next/
 /out/
 
+docs
+emailjs
+
 # production
 /build
 
