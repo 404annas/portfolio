@@ -10,9 +10,9 @@ import { Icon } from "./Icon";
  * Never put the EmailJS *private* key here.
  */
 const EMAILJS = {
-  serviceId: "", // Email Services > Service ID
-  templateId: "", // Email Templates > Template ID
-  publicKey: "", // Account > General > Public Key
+  serviceId: "service_yg1yvz1", // Email Services > Service ID
+  templateId: "template_002", // Email Templates > Template ID
+  publicKey: "7WccIzgFpyQ580mdo", // Account > General > Public Key
 };
 
 const MAX = 3000;
